@@ -7,10 +7,12 @@
 // SELECT 0 FROM generate_series(1, 20);
 
 import express from "express";
-import pg from "pg";
+import { pool } from "./src/db/db.js";
 import { dirname } from "path";
 import { fileURLToPath } from "url";
 import cors from "cors";
+import router from "./src/app/auth/routes.js";
+import { authenticateToken } from "./src/app/middlewares/authMiddleware.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -19,20 +21,12 @@ const port = process.env.PORT || 8080;
 // Equivalent to mongoose connection
 // Pool is nothing but group of connections
 // If you pick one connection out of the pool and release it
-// the pooler will keep that connection open for sometime to other clients to reuse
-const pool = new pg.Pool({
-  host: "localhost",
-  port: 5433,
-  user: "postgres",
-  password: "postgres",
-  database: "sql_class_2_db",
-  max: 20,
-  connectionTimeoutMillis: 0,
-  idleTimeoutMillis: 0,
-});
+// the pooler will keep that connectionN open for sometime to other clients to reuse
+
 
 const app = new express();
 app.use(cors());
+app.use(express.json())
 
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/index.html");
@@ -43,12 +37,14 @@ app.get("/seats", async (req, res) => {
   res.send(result.rows);
 });
 
+app.use("/auth", router)
+
 //book a seat give the seatId and your name
 
-app.put("/:id/:name", async (req, res) => {
+app.put("/book/:id", authenticateToken, async (req, res) => {
   try {
     const id = req.params.id;
-    const name = req.params.name;
+    const name = req.user.firstName;
     // payment integration should be here
     // verify payment
     const conn = await pool.connect(); // pick a connection from the pool
